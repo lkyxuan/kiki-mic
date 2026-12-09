@@ -1,0 +1,195 @@
+import AppKit
+import ApplicationServices
+import Combine
+import Foundation
+import IOKit.hid
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var config: Config { didSet { config.save(); configSnapshot.value = config } }
+    @Published var linkStatus: RemoteLink.Status = .searching
+    @Published var battery: Int?
+    @Published var stats = VoiceStats()
+    @Published var lastSession: VoiceStats?
+    @Published var hidDevices: [String] = []
+    @Published var seenButtons: [String] = []
+    @Published var lastButton: String?
+    @Published var outputDevices: [AudioOut.Device] = []
+    @Published var currentOutput: String?
+    @Published var accessibilityOK = false
+    @Published var inputMonitoringOK = false
+    @Published var buttonsSeized = false
+
+    let link = RemoteLink()
+    let audio = AudioOut()
+    let hid = HIDRemote()
+    let gestures = GestureRecognizer()
+    private(set) var voice: VoiceController!
+    /// 给蓝牙线程读配置用
+    private let configSnapshot: LockedBox<Config>
+    private var repeatTimers: [String: Timer] = [:]
+    private var permissionTimer: Timer?
+
+    init() {
+        let cfg = Config.load()
+        config = cfg
+        configSnapshot = LockedBox(cfg)
+        let snap = configSnapshot
+        voice = VoiceController(link: link, audio: audio, config: { snap.value })
+        voice.onStats = { [weak self] s in
+            guard let self else { return }
+            self.stats = s
+            if !s.active { self.lastSession = s }
+        }
+        voice.onStatus = { [weak self] st in
+            guard let self else { return }
+            self.linkStatus = st
+            self.battery = self.link.battery
+        }
+        gestures.bindingFor = { [weak self] id in self?.binding(for: id) ?? ButtonBinding() }
+        gestures.perform = { [weak self] a, _ in self?.run(a) }
+        gestures.holdBegan = { [weak self] a, id in self?.beginHold(a, id: id) }
+        gestures.holdEnded = { [weak self] a, id in self?.endHold(a, id: id) }
+        hid.onButton = { [weak self] id, down in
+            guard let self else { return }
+            if down {
+                self.lastButton = id
+                if !self.seenButtons.contains(id) { self.seenButtons.append(id) }
+            }
+            self.gestures.handle(id: id, down: down)
+        }
+        hid.onDevicesChanged = { [weak self] names in self?.hidDevices = names }
+    }
+
+    func start() {
+        refreshPermissions()
+        if !accessibilityOK { promptAccessibility() }
+        if !inputMonitoringOK { IOHIDRequestAccess(kIOHIDRequestTypeListenEvent) }
+        restartAudio()
+        restartHID()
+        link.start()
+        // 用户在系统设置里授权后自动生效
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                let hadInput = self.inputMonitoringOK
+                self.refreshPermissions()
+                if !hadInput, self.inputMonitoringOK { self.restartHID() }
+            }
+        }
+    }
+
+    func restartAudio() {
+        audio.start(deviceName: config.outputDevice)
+        outputDevices = AudioOut.outputDevices()
+        currentOutput = audio.currentDevice?.name
+    }
+
+    func restartHID() {
+        hid.start(vendorIDs: HIDRemote.defaultVendorIDs + config.extraVendorIDs, seize: config.seizeButtons)
+        buttonsSeized = hid.seized
+        hidDevices = hid.deviceNames
+    }
+
+    func refreshPermissions() {
+        accessibilityOK = AXIsProcessTrusted()
+        inputMonitoringOK = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
+    }
+
+    func promptAccessibility() {
+        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+    }
+
+    func openPrivacyPane(_ anchor: String) {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    // MARK: 按键映射
+
+    func binding(for id: String) -> ButtonBinding {
+        if let b = config.bindings[id] { return b }
+        return ButtonBinding(single: HIDRemote.defaultActions[id])
+    }
+
+    func setBinding(_ id: String, _ gesture: GestureRecognizer.Gesture, _ action: Action?) {
+        var b = binding(for: id)
+        switch gesture {
+        case .single: b.single = action
+        case .double: b.double = action
+        case .long: b.long = action
+        }
+        config.bindings[id] = b
+    }
+
+    func resetBinding(_ id: String) {
+        config.bindings.removeValue(forKey: id)
+    }
+
+    func name(for id: String) -> String {
+        config.buttonNames[id] ?? HIDRemote.knownNames[id] ?? id
+    }
+
+    func run(_ a: Action) {
+        switch a.kind {
+        case .none: break
+        case .key:
+            if let c = a.keyCode { Keys.press(CGKeyCode(c), modifiers: Keys.modifiers(from: a.modifiers ?? [])) }
+        case .media:
+            if let m = a.media { Keys.media(m) }
+        case .voice:
+            // 单击绑定成语音：点一下开始，再点一下结束
+            voiceToggle()
+        case .fnTap:
+            Keys.fnTap()
+        case .text:
+            if let t = a.text { Keys.type(t) }
+        case .openApp:
+            if let p = a.appPath {
+                NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: p), configuration: .init())
+            }
+        }
+    }
+
+    private var manualVoiceOn = false
+    private func voiceToggle() {
+        manualVoiceOn.toggle()
+        voice.manualVoice(down: manualVoiceOn)
+    }
+
+    private func beginHold(_ a: Action, id: String) {
+        if a.kind == .voice {
+            voice.manualVoice(down: true)
+            return
+        }
+        run(a)
+        // 0.4 秒后开始连发
+        let t = Timer(timeInterval: 0.06, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.run(a) }
+        }
+        t.fireDate = Date().addingTimeInterval(0.4)
+        RunLoop.main.add(t, forMode: .common)
+        repeatTimers[id] = t
+    }
+
+    private func endHold(_ a: Action, id: String) {
+        if a.kind == .voice {
+            voice.manualVoice(down: false)
+            return
+        }
+        repeatTimers.removeValue(forKey: id)?.invalidate()
+    }
+}
+
+/// 线程安全地读写一个值
+final class LockedBox<T> {
+    private let lock = NSLock()
+    private var _value: T
+    init(_ v: T) { _value = v }
+    var value: T {
+        get { lock.lock(); defer { lock.unlock() }; return _value }
+        set { lock.lock(); _value = newValue; lock.unlock() }
+    }
+}

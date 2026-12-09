@@ -1,0 +1,135 @@
+import AppKit
+import SwiftUI
+
+enum Kiki {
+    static let orange = Color(red: 0xFD / 255, green: 0x89 / 255, blue: 0x0C / 255)
+    static let ink = Color(red: 0x13 / 255, green: 0x14 / 255, blue: 0x19 / 255)
+}
+
+@main
+struct KikiMicApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    @StateObject private var model = AppModel.shared
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuPanel()
+                .environmentObject(model)
+        } label: {
+            Image(systemName: model.stats.active ? "mic.fill" : (model.linkStatus.isReady ? "mic" : "mic.slash"))
+        }
+        .menuBarExtraStyle(.window)
+
+        Window("Kiki Mic 设置", id: "settings") {
+            SettingsView()
+                .environmentObject(model)
+                .frame(minWidth: 640, minHeight: 520)
+                .tint(Kiki.orange)
+        }
+        .windowResizability(.contentSize)
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        // MenuBarExtra 的内容要点开才创建，所以在这里就把蓝牙、按键、声音都启动
+        AppModel.shared.start()
+    }
+}
+
+extension AppModel {
+    /// App 和菜单共用一个实例
+    @MainActor static let shared = AppModel()
+}
+
+// MARK: 菜单栏面板
+
+struct MenuPanel: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Kiki Mic").font(.headline)
+                Spacer()
+                if let b = model.battery { Label("\(b)%", systemImage: "battery.75").font(.caption) }
+            }
+            StatusRow(ok: model.linkStatus.isReady, text: model.linkStatus.text)
+            StatusRow(ok: model.currentOutput != nil,
+                      text: model.currentOutput.map { "声音送到：\($0)" } ?? "没找到虚拟麦克风（BlackHole 2ch 等）")
+            if !model.accessibilityOK {
+                StatusRow(ok: false, text: "需要「辅助功能」权限才能按 Fn 和映射按键")
+            }
+            if !model.inputMonitoringOK {
+                StatusRow(ok: false, text: "需要「输入监控」权限才能读遥控器按键")
+            }
+
+            Divider()
+            LiveStats(stats: model.stats.active ? model.stats : (model.lastSession ?? model.stats),
+                      live: model.stats.active)
+
+            Divider()
+            HStack {
+                Button("设置…") {
+                    openWindow(id: "settings")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                Spacer()
+                Button("退出") { NSApp.terminate(nil) }
+            }
+        }
+        .padding(14)
+        .frame(width: 320)
+        .tint(Kiki.orange)
+    }
+}
+
+struct StatusRow: View {
+    let ok: Bool
+    let text: String
+    var body: some View {
+        HStack(alignment: .top, spacing: 6) {
+            Circle().fill(ok ? Color.green : Kiki.orange).frame(width: 8, height: 8).padding(.top, 5)
+            Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+struct LiveStats: View {
+    let stats: VoiceStats
+    let live: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(live ? "正在说话" : "上一句").font(.caption).foregroundStyle(.secondary)
+            if stats.audioSeconds == 0 && !live {
+                Text("按住遥控器语音键说一句话试试").font(.callout)
+            } else {
+                grid
+                if !live, stats.speedRatio < 0.9 {
+                    Text("蓝牙传得比说话慢（\(String(format: "%.0f", stats.speedRatio * 100))%），所以会卡。插 USB 蓝牙棒直连能解决。")
+                        .font(.caption).foregroundStyle(Kiki.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private var grid: some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 2) {
+            GridRow { Text("收到声音"); Text(String(format: "%.1f 秒", stats.audioSeconds)) }
+            GridRow { Text("传输速度"); Text(String(format: "%.0f%% 实时", stats.speedRatio * 100)) }
+            if live {
+                GridRow { Text("落后"); Text(String(format: "%.1f 秒", stats.lagSeconds)) }
+            } else {
+                GridRow { Text("松手后还收到"); Text(String(format: "%.1f 秒声音", stats.audioAfterStop)) }
+                GridRow { Text("松手到松开 Fn"); Text(String(format: "%.1f 秒", stats.releaseDelay)) }
+            }
+            GridRow { Text("丢帧"); Text("\(stats.lostFrames)") }
+        }
+        .font(.callout.monospacedDigit())
+    }
+}
