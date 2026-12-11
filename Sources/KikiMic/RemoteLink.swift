@@ -102,6 +102,21 @@ final class RemoteLink: NSObject {
         p.writeValue(data, for: c, type: type)
     }
 
+    // MARK: 触发系统配对
+
+    private var pairing = false
+
+    /// 读一遍遥控器所有可读的特征值。读到需要加密的特征时，macOS 会自动发起配对（绑定），
+    /// 配对完成后系统才会把遥控器当成键盘，普通按键才能用。
+    func forcePair() {
+        queue.async {
+            guard let p = self.peripheral else { return }
+            self.pairing = true
+            kmLog.notice("force pair: discovering all services")
+            p.discoverServices(nil)
+        }
+    }
+
     // MARK: 找设备
 
     private func attach() {
@@ -231,6 +246,9 @@ extension RemoteLink: CBCentralManagerDelegate {
 
 extension RemoteLink: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        if pairing {
+            for s in peripheral.services ?? [] { peripheral.discoverCharacteristics(nil, for: s) }
+        }
         kmLog.notice("services: \((peripheral.services ?? []).map { $0.uuid.uuidString }, privacy: .public) error: \(String(describing: error), privacy: .public)")
         for s in peripheral.services ?? [] {
             if s.uuid == ATVV.service {
@@ -242,6 +260,11 @@ extension RemoteLink: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        if pairing {
+            for c in service.characteristics ?? [] where c.properties.contains(.read) {
+                if ![ATVV.audio, ATVV.control, ATVV.transmit].contains(c.uuid) { peripheral.readValue(for: c) }
+            }
+        }
         for c in service.characteristics ?? [] {
             switch c.uuid {
             case ATVV.transmit: txChar = c
@@ -267,6 +290,9 @@ extension RemoteLink: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        if pairing, let error {
+            kmLog.notice("force pair: read \(characteristic.uuid.uuidString, privacy: .public) error \(error.localizedDescription, privacy: .public)")
+        }
         guard let data = characteristic.value else { return }
         switch characteristic.uuid {
         case ATVV.audio: handleAudio(data)

@@ -84,6 +84,12 @@ struct MenuPanel: View {
             StatusRow(ok: model.linkStatus.isReady, text: model.linkStatus.text)
             StatusRow(ok: model.currentOutput != nil,
                       text: model.currentOutput.map { "声音送到：\($0)" } ?? "没找到虚拟麦克风（BlackHole 2ch 等）")
+            if model.linkStatus.isReady && model.hidDevices.isEmpty {
+                HStack {
+                    StatusRow(ok: false, text: "系统还没把遥控器当键盘（没配对），普通按键用不了")
+                    Button("配对") { model.link.forcePair() }
+                }
+            }
             if !model.accessibilityOK {
                 StatusRow(ok: false, text: "需要「辅助功能」权限才能按 Fn 和映射按键")
             }
