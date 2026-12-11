@@ -61,15 +61,15 @@ final class AppModel: ObservableObject {
             self.gestures.handle(id: id, down: down)
         }
         hid.onDevicesChanged = { [weak self] names in self?.hidDevices = names }
-        voice.onVoiceButton = { [weak self] in
+        voice.onVoiceButton = { [weak self] down in
             guard let self else { return }
             let id = HIDRemote.voiceButtonID
-            kmLog.notice("button \(id, privacy: .public) tap")
-            self.lastButton = id
-            if !self.seenButtons.contains(id) { self.seenButtons.append(id) }
-            // 语音通道只报告按下，当成一次单击
-            self.gestures.handle(id: id, down: true)
-            self.gestures.handle(id: id, down: false)
+            kmLog.notice("button \(id, privacy: .public) \(down ? "down" : "up", privacy: .public)")
+            if down {
+                self.lastButton = id
+                if !self.seenButtons.contains(id) { self.seenButtons.append(id) }
+            }
+            self.gestures.handle(id: id, down: down)
         }
     }
 

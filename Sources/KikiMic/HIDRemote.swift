@@ -102,7 +102,7 @@ final class HIDRemote {
     /// 遥控器语音键可能上报的按键 ID（谷歌是「助理 / 搜索」键，小米是 F5）
     static let voiceKeyIDs: Set<String> = ["C:0x221", "K:0x3E", "K:0x0C", "C:0xCF", "C:0x22A"]
 
-    /// 遥控器语音通道报告的「按下语音键」（只有按下，没有松开）
+    /// 遥控器语音通道报告的语音键：开始送声音 = 按下，停止 = 松开
     static let voiceButtonID = "V:voice"
 
     /// 常见按键的名字（不同遥控器可能用不同 usage，认不出的显示原始 ID）
@@ -146,6 +146,8 @@ final class HIDRemote {
         "K:0x0C": .none,
         // 电源键默认吞掉，免得误触让 Mac 睡眠
         "C:0x30": .none,
+        // 语音键（语音通道报告）默认：按住期间按住空格，网页「按住说话」用
+        "V:voice": .holdKey(KeyCode.space, "按住空格（松手才松开）"),
         "G:0x81": .none,
     ]
 }
