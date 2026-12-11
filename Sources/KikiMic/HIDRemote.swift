@@ -17,6 +17,26 @@ final class HIDRemote {
 
     func start(vendorIDs: [Int], seize: Bool) {
         stop()
+        if seize {
+            let (m, r) = makeManager(vendorIDs: vendorIDs, options: IOOptionBits(kIOHIDOptionsTypeSeizeDevice))
+            if r == kIOReturnSuccess {
+                manager = m
+                seized = true
+                lastOpenResult = r
+                return
+            }
+            // 独占失败：这个 manager 已经半开，不能再用，关掉重新建一个普通监听的
+            kmLog.notice("HID seize failed: \(r)")
+            IOHIDManagerUnscheduleFromRunLoop(m, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
+            IOHIDManagerClose(m, IOOptionBits(kIOHIDOptionsTypeNone))
+        }
+        let (m, r) = makeManager(vendorIDs: vendorIDs, options: IOOptionBits(kIOHIDOptionsTypeNone))
+        manager = m
+        seized = false
+        lastOpenResult = r
+    }
+
+    private func makeManager(vendorIDs: [Int], options: IOOptionBits) -> (IOHIDManager, IOReturn) {
         let m = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
         let matches = vendorIDs.map { [kIOHIDVendorIDKey: $0] as [String: Any] }
         IOHIDManagerSetDeviceMatchingMultiple(m, matches as CFArray)
@@ -34,14 +54,8 @@ final class HIDRemote {
             Unmanaged<HIDRemote>.fromOpaque(ctx).takeUnretainedValue().deviceRemoved(device)
         }, ctx)
         IOHIDManagerScheduleWithRunLoop(m, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
-        var r = IOHIDManagerOpen(m, IOOptionBits(seize ? kIOHIDOptionsTypeSeizeDevice : kIOHIDOptionsTypeNone))
-        seized = seize && r == kIOReturnSuccess
-        if r != kIOReturnSuccess, seize {
-            // 独占失败（比如别的程序已经独占），退回普通监听
-            r = IOHIDManagerOpen(m, IOOptionBits(kIOHIDOptionsTypeNone))
-        }
-        lastOpenResult = r
-        manager = m
+        let r = IOHIDManagerOpen(m, options)
+        return (m, r)
     }
 
     func stop() {
@@ -54,6 +68,10 @@ final class HIDRemote {
     }
 
     private func deviceAdded(_ d: IOHIDDevice) {
+        let name = IOHIDDeviceGetProperty(d, kIOHIDProductKey as CFString) as? String ?? "?"
+        let page = IOHIDDeviceGetProperty(d, kIOHIDPrimaryUsagePageKey as CFString) as? Int ?? 0
+        let usage = IOHIDDeviceGetProperty(d, kIOHIDPrimaryUsageKey as CFString) as? Int ?? 0
+        kmLog.notice("HID device added: \(name, privacy: .public) page \(page) usage \(usage)")
         devices.append(d)
         onDevicesChanged(deviceNames)
     }
@@ -72,6 +90,9 @@ final class HIDRemote {
         let page = IOHIDElementGetUsagePage(el)
         let usage = IOHIDElementGetUsage(el)
         let v = IOHIDValueGetIntegerValue(value)
+        if page != 0x01 || usage < 0x30 || usage > 0x38 { // 不记鼠标移动
+            kmLog.debug("HID raw page \(page) usage \(usage) value \(v)")
+        }
         guard Self.isButton(page: page, usage: usage), v == 0 || v == 1 else { return }
         onButton(Self.buttonID(page: page, usage: usage), v == 1)
     }
