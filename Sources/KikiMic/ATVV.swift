@@ -1,5 +1,9 @@
 import CoreBluetooth
 import Foundation
+import os
+
+/// 诊断日志：log show --predicate 'subsystem == "com.lkyxuan.kiki.mic"' --info
+let kmLog = Logger(subsystem: "com.lkyxuan.kiki.mic", category: "main")
 
 /// Android TV Voice over BLE（ATVV）协议常量。
 /// 协议本身是谷歌公开的遥控器语音规范，小米蓝牙遥控器 2 / 2 Pro 和 Chromecast 遥控器都用它。

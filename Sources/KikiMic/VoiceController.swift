@@ -75,6 +75,7 @@ final class VoiceController: RemoteLinkDelegate {
         case .idle:
             break
         }
+        kmLog.notice("voice start, mode \(cfg.voiceMode.rawValue, privacy: .public)")
         state = .streaming
         startedAt = Date()
         stoppedAt = nil
@@ -144,6 +145,7 @@ final class VoiceController: RemoteLinkDelegate {
 
     private func finish() {
         cancelDrain()
+        kmLog.notice("voice finish: audio \(Double(self.samples) / 16000)s, after-stop \(Double(self.samplesAfterStop) / 16000)s")
         releaseFn(config())
         if let stop = stoppedAt { stats.releaseDelay = Date().timeIntervalSince(stop) }
         state = .idle

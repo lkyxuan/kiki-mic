@@ -52,6 +52,7 @@ final class AppModel: ObservableObject {
         gestures.holdEnded = { [weak self] a, id in self?.endHold(a, id: id) }
         hid.onButton = { [weak self] id, down in
             guard let self else { return }
+            kmLog.notice("button \(id, privacy: .public) \(down ? "down" : "up", privacy: .public)")
             if down {
                 self.lastButton = id
                 if !self.seenButtons.contains(id) { self.seenButtons.append(id) }
@@ -66,6 +67,7 @@ final class AppModel: ObservableObject {
         if !accessibilityOK { promptAccessibility() }
         if !inputMonitoringOK { IOHIDRequestAccess(kIOHIDRequestTypeListenEvent) }
         restartAudio()
+        kmLog.notice("audio output: \(self.currentOutput ?? "none", privacy: .public)")
         restartHID()
         link.start()
         // 用户在系统设置里授权后自动生效
@@ -89,11 +91,17 @@ final class AppModel: ObservableObject {
         hid.start(vendorIDs: HIDRemote.defaultVendorIDs + config.extraVendorIDs, seize: config.seizeButtons)
         buttonsSeized = hid.seized
         hidDevices = hid.deviceNames
+        kmLog.notice("HID open result \(self.hid.lastOpenResult), seized \(self.hid.seized), devices \(self.hid.deviceNames, privacy: .public)")
     }
 
     func refreshPermissions() {
-        accessibilityOK = AXIsProcessTrusted()
-        inputMonitoringOK = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
+        let ax = AXIsProcessTrusted()
+        let im = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
+        if ax != accessibilityOK || im != inputMonitoringOK {
+            kmLog.notice("permissions: accessibility \(ax), input monitoring \(im)")
+        }
+        accessibilityOK = ax
+        inputMonitoringOK = im
     }
 
     func promptAccessibility() {

@@ -51,7 +51,12 @@ final class RemoteLink: NSObject {
     private var pollTimer: DispatchSourceTimer?
 
     private(set) var status: Status = .searching {
-        didSet { if status != oldValue { delegate?.linkStatusChanged(status) } }
+        didSet {
+            if status != oldValue {
+                kmLog.notice("link status: \(self.status.text, privacy: .public)")
+                delegate?.linkStatusChanged(status)
+            }
+        }
     }
     private(set) var battery: Int?
     var lostFrames: Int { assembler.lostFrames }
@@ -100,6 +105,10 @@ final class RemoteLink: NSObject {
     private func attach() {
         guard central.state == .poweredOn, peripheral == nil else { return }
         let found = central.retrieveConnectedPeripherals(withServices: [ATVV.service])
+        if pollTimer == nil {
+            let hid = central.retrieveConnectedPeripherals(withServices: [CBUUID(string: "1812")])
+            kmLog.notice("connected ATVV peripherals: \(found.map { $0.name ?? "?" }, privacy: .public); HID peripherals: \(hid.map { $0.name ?? "?" }, privacy: .public)")
+        }
         if let p = found.first {
             stopPolling()
             peripheral = p
@@ -140,6 +149,7 @@ final class RemoteLink: NSObject {
     private func handleControl(_ data: Data) {
         let b = [UInt8](data)
         guard let op = b.first else { return }
+        kmLog.notice("control: \(b.map { String(format: "%02X", $0) }.joined(separator: " "), privacy: .public)")
         switch op {
         case ATVV.opCapsResponse:
             if let c = ATVVCaps.parse(data) {
@@ -219,6 +229,7 @@ extension RemoteLink: CBCentralManagerDelegate {
 
 extension RemoteLink: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        kmLog.notice("services: \((peripheral.services ?? []).map { $0.uuid.uuidString }, privacy: .public) error: \(String(describing: error), privacy: .public)")
         for s in peripheral.services ?? [] {
             if s.uuid == ATVV.service {
                 peripheral.discoverCharacteristics([ATVV.transmit, ATVV.audio, ATVV.control], for: s)
