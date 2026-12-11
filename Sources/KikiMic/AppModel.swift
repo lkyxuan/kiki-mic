@@ -134,6 +134,8 @@ final class AppModel: ObservableObject {
         if HIDRemote.voiceKeyIDs.contains(id), config.voiceSource != .button, !linkStatus.isReady || config.voiceSource == .mac {
             return ButtonBinding(single: Action(kind: .holdFn, title: "按住 Fn（用 Mac 麦克风）"))
         }
+        // 没能独占时，系统本来就会执行按键原来的功能，这里再补一次会重复（比如回车按两次）
+        guard buttonsSeized || id == HIDRemote.voiceButtonID else { return ButtonBinding() }
         return ButtonBinding(single: HIDRemote.defaultActions[id])
     }
 
