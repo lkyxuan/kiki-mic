@@ -22,6 +22,8 @@ struct Action: Codable, Hashable {
     var title: String?
     /// 按住时是否连发（方向键之类）
     var repeats: Bool?
+    /// 按住型：遥控器按下时按下这个键，松手时才松开（网页「按住说话」用）
+    var hold: Bool?
 
     static let none = Action(kind: .none, title: "不做任何事")
 
@@ -31,6 +33,10 @@ struct Action: Codable, Hashable {
 
     static func media(_ m: Keys.Media, _ title: String, repeats: Bool = false) -> Action {
         Action(kind: .media, media: m, title: title, repeats: repeats ? true : nil)
+    }
+
+    static func holdKey(_ code: CGKeyCodeInt, _ title: String) -> Action {
+        Action(kind: .key, keyCode: Int(code), title: title, hold: true)
     }
 
     var displayTitle: String {
@@ -55,6 +61,8 @@ struct Action: Codable, Hashable {
         .key(KeyCode.left, [], "← 左", repeats: true),
         .key(KeyCode.right, [], "→ 右", repeats: true),
         .key(KeyCode.returnKey, [], "回车"),
+        .holdKey(KeyCode.space, "按住空格（松手才松开）"),
+        .holdKey(KeyCode.returnKey, "按住回车（松手才松开）"),
         .key(KeyCode.returnKey, ["cmd"], "⌘回车（发送）"),
         .key(KeyCode.escape, [], "Esc"),
         .key(KeyCode.space, [], "空格"),
@@ -112,11 +120,14 @@ enum VoiceSource: String, Codable, CaseIterable {
     case remote
     /// 用 Mac 的麦克风：语音键只负责按 Fn，没有蓝牙延迟
     case mac
+    /// 不用麦克风：语音键当普通按键，在「按键」里给它设动作（比如让网页开始听）
+    case button
 
     var title: String {
         switch self {
         case .remote: return "遥控器麦克风"
         case .mac: return "Mac 麦克风（零延迟）"
+        case .button: return "不用，语音键当普通按键"
         }
     }
 }

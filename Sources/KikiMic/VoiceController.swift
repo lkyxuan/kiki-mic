@@ -34,6 +34,8 @@ final class VoiceController: RemoteLinkDelegate {
     var config: () -> Config
     var onStats: (VoiceStats) -> Void = { _ in }
     var onStatus: (RemoteLink.Status) -> Void = { _ in }
+    /// 「语音键当普通按键」模式下，语音键按下时回调（主线程）
+    var onVoiceButton: () -> Void = {}
 
     private var state: State = .idle
     private var fnHeld = false
@@ -53,7 +55,7 @@ final class VoiceController: RemoteLinkDelegate {
         self.audio = audio
         self.config = config
         link.delegate = self
-        link.shouldOpenMic = { [weak self] in self?.config().voiceSource != .mac }
+        link.shouldOpenMic = { [weak self] in self?.config().voiceSource == .remote }
     }
 
     // MARK: 按键动作触发（非语音键的按钮也可以绑成「语音」）
@@ -71,6 +73,10 @@ final class VoiceController: RemoteLinkDelegate {
     /// 选了 Mac 麦克风时：按一下语音键按下 Fn，再按一下松开（遥控器只在按下时通知一次）
     func linkVoiceKeyPressed() {
         let cfg = config()
+        if cfg.voiceSource == .button {
+            DispatchQueue.main.async { self.onVoiceButton() }
+            return
+        }
         guard cfg.voiceSource == .mac, state == .idle, !hidVoiceKeySeen else { return }
         macTimeout?.cancel()
         if fnHeld {

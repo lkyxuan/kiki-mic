@@ -61,6 +61,16 @@ final class AppModel: ObservableObject {
             self.gestures.handle(id: id, down: down)
         }
         hid.onDevicesChanged = { [weak self] names in self?.hidDevices = names }
+        voice.onVoiceButton = { [weak self] in
+            guard let self else { return }
+            let id = HIDRemote.voiceButtonID
+            kmLog.notice("button \(id, privacy: .public) tap")
+            self.lastButton = id
+            if !self.seenButtons.contains(id) { self.seenButtons.append(id) }
+            // 语音通道只报告按下，当成一次单击
+            self.gestures.handle(id: id, down: true)
+            self.gestures.handle(id: id, down: false)
+        }
     }
 
     func start() {
@@ -121,7 +131,7 @@ final class AppModel: ObservableObject {
     func binding(for id: String) -> ButtonBinding {
         if let b = config.bindings[id] { return b }
         // 遥控器的语音通道没连上时，语音键退回成「按住 Fn + Mac 麦克风」，至少能用
-        if HIDRemote.voiceKeyIDs.contains(id), !linkStatus.isReady || config.voiceSource == .mac {
+        if HIDRemote.voiceKeyIDs.contains(id), config.voiceSource != .button, !linkStatus.isReady || config.voiceSource == .mac {
             return ButtonBinding(single: Action(kind: .holdFn, title: "按住 Fn（用 Mac 麦克风）"))
         }
         return ButtonBinding(single: HIDRemote.defaultActions[id])
@@ -173,6 +183,10 @@ final class AppModel: ObservableObject {
     }
 
     private func beginHold(_ a: Action, id: String) {
+        if a.kind == .key, a.hold == true, let c = a.keyCode {
+            Keys.key(CGKeyCode(c), down: true, modifiers: Keys.modifiers(from: a.modifiers ?? []))
+            return
+        }
         if a.kind == .holdFn {
             Keys.fn(down: true)
             return
@@ -192,6 +206,10 @@ final class AppModel: ObservableObject {
     }
 
     private func endHold(_ a: Action, id: String) {
+        if a.kind == .key, a.hold == true, let c = a.keyCode {
+            Keys.key(CGKeyCode(c), down: false, modifiers: Keys.modifiers(from: a.modifiers ?? []))
+            return
+        }
         if a.kind == .holdFn {
             Keys.fn(down: false)
             return

@@ -100,9 +100,11 @@ struct MenuPanel: View {
             Picker("语音用", selection: $model.config.voiceSource) {
                 ForEach(VoiceSource.allCases, id: \.self) { Text($0.title).tag($0) }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.menu)
             if model.config.voiceSource == .mac {
                 Text("按一下语音键开始，再按一下结束。").font(.caption).foregroundStyle(.secondary)
+            } else if model.config.voiceSource == .button {
+                Text("在「设置 → 按键」里给「语音键」选一个动作，比如回车。").font(.caption).foregroundStyle(.secondary)
             }
 
             Divider()

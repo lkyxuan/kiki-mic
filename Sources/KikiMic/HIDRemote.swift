@@ -102,6 +102,9 @@ final class HIDRemote {
     /// 遥控器语音键可能上报的按键 ID（谷歌是「助理 / 搜索」键，小米是 F5）
     static let voiceKeyIDs: Set<String> = ["C:0x221", "K:0x3E", "C:0xCF", "C:0x22A"]
 
+    /// 遥控器语音通道报告的「按下语音键」（只有按下，没有松开）
+    static let voiceButtonID = "V:voice"
+
     /// 常见按键的名字（不同遥控器可能用不同 usage，认不出的显示原始 ID）
     static let knownNames: [String: String] = [
         "K:0x52": "上", "K:0x51": "下", "K:0x50": "左", "K:0x4F": "右",
@@ -112,7 +115,7 @@ final class HIDRemote {
         "C:0x40": "菜单", "K:0x65": "菜单", "K:0x76": "菜单",
         "C:0xE9": "音量 +", "C:0xEA": "音量 −", "C:0xE2": "静音",
         "C:0xCD": "播放 / 暂停", "C:0x30": "电源", "G:0x81": "电源",
-        "C:0x221": "语音 / 搜索", "K:0x3E": "语音（F5）", "C:0xCF": "语音", "C:0x22A": "语音",
+        "V:voice": "语音键", "C:0x221": "语音 / 搜索", "K:0x3E": "语音（F5）", "C:0xCF": "语音", "C:0x22A": "语音",
         "C:0x9C": "频道 +", "C:0x9D": "频道 −",
     ]
 
@@ -228,6 +231,6 @@ final class GestureRecognizer {
     }
 
     static func isHoldStyle(_ a: Action) -> Bool {
-        a.kind == .voice || a.kind == .holdFn || a.repeats == true
+        a.kind == .voice || a.kind == .holdFn || a.repeats == true || a.hold == true
     }
 }
