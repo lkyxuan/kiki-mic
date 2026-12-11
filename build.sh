@@ -14,6 +14,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/KikiMic"
 cp Info.plist "$APP/Contents/Info.plist"
+cp Resources/AppIcon.icns Resources/MenuBarIcon.png Resources/MenuBarIcon@2x.png "$APP/Contents/Resources/"
 
 # 固定签名：第一次运行时在「登录」钥匙串里生成一张本机自签名证书「Kiki Mic Local Signing」，
 # 以后每次打包都用它签，系统认的还是同一个 App，辅助功能 / 输入监控权限不会丢。

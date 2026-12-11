@@ -1,3 +1,5 @@
+<p align="center"><img src="Resources/logo-256.png" width="128" alt="Kiki Mic"></p>
+
 # Kiki Mic
 
 把蓝牙语音遥控器变成 Mac 的语音输入键和快捷键底座。Kiki 家族的一员。

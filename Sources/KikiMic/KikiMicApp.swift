@@ -16,7 +16,7 @@ struct KikiMicApp: App {
             MenuPanel()
                 .environmentObject(model)
         } label: {
-            Image(systemName: model.stats.active ? "mic.fill" : (model.linkStatus.isReady ? "mic" : "mic.slash"))
+            MenuBarLabel(active: model.stats.active, ready: model.linkStatus.isReady)
         }
         .menuBarExtraStyle(.window)
 
@@ -42,6 +42,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppModel {
     /// App 和菜单共用一个实例
     @MainActor static let shared = AppModel()
+}
+
+// MARK: 菜单栏图标
+
+struct MenuBarLabel: View {
+    let active: Bool
+    let ready: Bool
+
+    /// Resources/MenuBarIcon.png：长着 Kiki 眼睛的麦克风，模板图，自动适配深浅色
+    static let icon: NSImage? = {
+        let img = NSImage(named: "MenuBarIcon")
+        img?.isTemplate = true
+        return img
+    }()
+
+    var body: some View {
+        if active {
+            Image(systemName: "waveform")
+        } else if let img = Self.icon {
+            Image(nsImage: img).opacity(ready ? 1 : 0.45)
+        } else {
+            Image(systemName: ready ? "mic" : "mic.slash")
+        }
+    }
 }
 
 // MARK: 菜单栏面板

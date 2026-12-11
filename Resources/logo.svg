@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 64 64">
+  <title>Kiki Mic</title>
+  <g transform="rotate(-9 32 32)">
+    <!-- Kiki 的橙色方块 -->
+    <rect x="7" y="7" width="50" height="50" rx="13" fill="#fd890c"/>
+    <!-- 麦克风头：Kiki 的两只眼睛长在上面 -->
+    <rect x="23" y="13" width="18" height="25" rx="9" fill="#131419"/>
+    <rect x="27.5" y="19" width="3" height="10" rx="1.5" fill="#fd890c"/>
+    <rect x="33.5" y="19" width="3" height="10" rx="1.5" fill="#fd890c"/>
+    <!-- 支架 -->
+    <path d="M18 30 a14 14 0 0 0 28 0" fill="none" stroke="#131419" stroke-width="3.6" stroke-linecap="round"/>
+    <rect x="30.2" y="43" width="3.6" height="6" fill="#131419"/>
+    <rect x="23" y="48" width="18" height="3.6" rx="1.8" fill="#131419"/>
+  </g>
+</svg>
