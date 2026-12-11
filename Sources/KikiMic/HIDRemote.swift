@@ -100,7 +100,7 @@ final class HIDRemote {
     }
 
     /// 遥控器语音键可能上报的按键 ID（谷歌是「助理 / 搜索」键，小米是 F5）
-    static let voiceKeyIDs: Set<String> = ["C:0x221", "K:0x3E", "C:0xCF", "C:0x22A"]
+    static let voiceKeyIDs: Set<String> = ["C:0x221", "K:0x3E", "K:0x0C", "C:0xCF", "C:0x22A"]
 
     /// 遥控器语音通道报告的「按下语音键」（只有按下，没有松开）
     static let voiceButtonID = "V:voice"
@@ -115,7 +115,7 @@ final class HIDRemote {
         "C:0x40": "菜单", "K:0x65": "菜单", "K:0x76": "菜单",
         "C:0xE9": "音量 +", "C:0xEA": "音量 −", "C:0xE2": "静音",
         "C:0xCD": "播放 / 暂停", "C:0x30": "电源", "G:0x81": "电源",
-        "V:voice": "语音键", "C:0x221": "语音 / 搜索", "K:0x3E": "语音（F5）", "C:0xCF": "语音", "C:0x22A": "语音",
+        "V:voice": "语音键", "C:0x221": "语音 / 搜索", "K:0x3E": "语音（F5）", "K:0x0C": "语音（I）", "C:0xCF": "语音", "C:0x22A": "语音",
         "C:0x9C": "频道 +", "C:0x9D": "频道 −",
     ]
 
@@ -143,6 +143,7 @@ final class HIDRemote {
         // 语音键：由蓝牙语音通道处理，这里吞掉，避免系统收到 F5 / 搜索键
         "C:0x221": .none,
         "K:0x3E": .none,
+        "K:0x0C": .none,
         // 电源键默认吞掉，免得误触让 Mac 睡眠
         "C:0x30": .none,
         "G:0x81": .none,
