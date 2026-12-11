@@ -27,6 +27,14 @@ struct VoiceTab: View {
                 if let b = model.battery { LabeledContent("电量", value: "\(b)%") }
             }
 
+            Section("语音用哪个麦克风") {
+                Picker("麦克风", selection: $model.config.voiceSource) {
+                    ForEach(VoiceSource.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Text("蓝牙传得慢时选 Mac 麦克风：语音键只负责按 Fn，按一下开始、再按一下结束。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
             Section("怎么触发语音输入法") {
                 Picker("方式", selection: $model.config.voiceMode) {
                     ForEach(VoiceMode.allCases, id: \.self) { Text($0.title).tag($0) }

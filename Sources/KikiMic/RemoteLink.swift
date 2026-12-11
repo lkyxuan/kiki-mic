@@ -37,6 +37,8 @@ final class RemoteLink: NSObject {
 
     let queue = DispatchQueue(label: "kiki.mic.ble", qos: .userInteractive)
     weak var delegate: RemoteLinkDelegate?
+    /// 按下语音键时要不要打开遥控器麦克风（选 Mac 麦克风时不开）
+    var shouldOpenMic: () -> Bool = { true }
 
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
@@ -160,7 +162,7 @@ final class RemoteLink: NSObject {
             status = .ready(name: peripheral?.name ?? "遥控器", version: caps.version, frameSize: caps.frameSize)
         case ATVV.opStartSearch:
             delegate?.linkVoiceKeyPressed()
-            _openMic()
+            if shouldOpenMic() { _openMic() }
         case ATVV.opAudioStart:
             openFallback?.cancel()
             if b.count >= 4 { streamID = b[3] }

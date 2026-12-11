@@ -53,6 +53,7 @@ final class AppModel: ObservableObject {
         hid.onButton = { [weak self] id, down in
             guard let self else { return }
             kmLog.notice("button \(id, privacy: .public) \(down ? "down" : "up", privacy: .public)")
+            if HIDRemote.voiceKeyIDs.contains(id) { self.voice.hidVoiceKeySeen = true }
             if down {
                 self.lastButton = id
                 if !self.seenButtons.contains(id) { self.seenButtons.append(id) }
@@ -120,7 +121,7 @@ final class AppModel: ObservableObject {
     func binding(for id: String) -> ButtonBinding {
         if let b = config.bindings[id] { return b }
         // 遥控器的语音通道没连上时，语音键退回成「按住 Fn + Mac 麦克风」，至少能用
-        if HIDRemote.voiceKeyIDs.contains(id), !linkStatus.isReady {
+        if HIDRemote.voiceKeyIDs.contains(id), !linkStatus.isReady || config.voiceSource == .mac {
             return ButtonBinding(single: Action(kind: .holdFn, title: "按住 Fn（用 Mac 麦克风）"))
         }
         return ButtonBinding(single: HIDRemote.defaultActions[id])

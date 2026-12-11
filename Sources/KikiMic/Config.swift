@@ -107,8 +107,23 @@ enum VoiceMode: String, Codable, CaseIterable {
     }
 }
 
+enum VoiceSource: String, Codable, CaseIterable {
+    /// 用遥控器自己的麦克风（声音经蓝牙送进虚拟麦克风）
+    case remote
+    /// 用 Mac 的麦克风：语音键只负责按 Fn，没有蓝牙延迟
+    case mac
+
+    var title: String {
+        switch self {
+        case .remote: return "遥控器麦克风"
+        case .mac: return "Mac 麦克风（零延迟）"
+        }
+    }
+}
+
 struct Config: Codable {
     var voiceMode: VoiceMode = .holdFn
+    var voiceSource: VoiceSource = .remote
     /// 按下 Fn 后先垫多少毫秒静音再送声音，给输入法打开录音的时间，避免开头丢字
     var leadInMs: Int = 200
     /// 声音全部送完后再垫多少毫秒静音才松开 Fn，避免结尾丢字
@@ -134,6 +149,7 @@ struct Config: Codable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = Config()
         voiceMode = (try? c.decodeIfPresent(VoiceMode.self, forKey: .voiceMode)) ?? d.voiceMode
+        voiceSource = (try? c.decodeIfPresent(VoiceSource.self, forKey: .voiceSource)) ?? d.voiceSource
         leadInMs = (try? c.decodeIfPresent(Int.self, forKey: .leadInMs)) ?? d.leadInMs
         tailMs = (try? c.decodeIfPresent(Int.self, forKey: .tailMs)) ?? d.tailMs
         maxDrainSeconds = (try? c.decodeIfPresent(Double.self, forKey: .maxDrainSeconds)) ?? d.maxDrainSeconds

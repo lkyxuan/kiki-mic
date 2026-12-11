@@ -67,6 +67,14 @@ struct MenuPanel: View {
                 StatusRow(ok: false, text: "需要「输入监控」权限才能读遥控器按键")
             }
 
+            Picker("语音用", selection: $model.config.voiceSource) {
+                ForEach(VoiceSource.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            if model.config.voiceSource == .mac {
+                Text("按一下语音键开始，再按一下结束。").font(.caption).foregroundStyle(.secondary)
+            }
+
             Divider()
             LiveStats(stats: model.stats.active ? model.stats : (model.lastSession ?? model.stats),
                       live: model.stats.active)
@@ -129,6 +137,7 @@ struct LiveStats: View {
                 GridRow { Text("松手到松开 Fn"); Text(String(format: "%.1f 秒", stats.releaseDelay)) }
             }
             GridRow { Text("丢帧"); Text("\(stats.lostFrames)") }
+            GridRow { Text("蓝牙包"); Text(String(format: "%.0f 个/秒 × %.0f 字节", stats.packetsPerSecond, stats.bytesPerPacket)) }
         }
         .font(.callout.monospacedDigit())
     }

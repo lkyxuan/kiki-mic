@@ -17,6 +17,9 @@ struct VoiceStats: Equatable {
     var releaseDelay: Double = 0
     var lostFrames = 0
     var kbps: Double = 0
+    /// 每秒收到几个蓝牙包、平均每包多少字节（判断是连接间隔慢还是包太小）
+    var packetsPerSecond: Double = 0
+    var bytesPerPacket: Double = 0
 }
 
 /// 语音键的完整时序：
@@ -40,6 +43,7 @@ final class VoiceController: RemoteLinkDelegate {
     private var samples = 0
     private var samplesAfterStop = 0
     private var bytes = 0
+    private var packets = 0
     private var drainTimer: DispatchSourceTimer?
     private var statsTick = 0
     private var stats = VoiceStats()
@@ -49,6 +53,7 @@ final class VoiceController: RemoteLinkDelegate {
         self.audio = audio
         self.config = config
         link.delegate = self
+        link.shouldOpenMic = { [weak self] in self?.config().voiceSource != .mac }
     }
 
     // MARK: 按键动作触发（非语音键的按钮也可以绑成「语音」）
@@ -59,7 +64,29 @@ final class VoiceController: RemoteLinkDelegate {
 
     // MARK: RemoteLinkDelegate（都在 link.queue 上）
 
-    func linkVoiceKeyPressed() {}
+    private var macTimeout: DispatchWorkItem?
+    /// 遥控器的语音键也会作为普通按键上报时，由按键那边按住 Fn，这里不再切换
+    var hidVoiceKeySeen = false
+
+    /// 选了 Mac 麦克风时：按一下语音键按下 Fn，再按一下松开（遥控器只在按下时通知一次）
+    func linkVoiceKeyPressed() {
+        let cfg = config()
+        guard cfg.voiceSource == .mac, state == .idle, !hidVoiceKeySeen else { return }
+        macTimeout?.cancel()
+        if fnHeld {
+            kmLog.notice("mac mic: release Fn")
+            releaseFn(cfg)
+        } else {
+            kmLog.notice("mac mic: press Fn")
+            pressFn(cfg)
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.fnHeld, self.state == .idle else { return }
+                self.releaseFn(self.config())
+            }
+            macTimeout = work
+            link.queue.asyncAfter(deadline: .now() + 120, execute: work)
+        }
+    }
 
     func linkAudioStarted() {
         let cfg = config()
@@ -82,6 +109,7 @@ final class VoiceController: RemoteLinkDelegate {
         samples = 0
         samplesAfterStop = 0
         bytes = 0
+        packets = 0
         stats = VoiceStats(active: true)
         audio.gain = Float(cfg.gain)
         pressFn(cfg)
@@ -93,6 +121,7 @@ final class VoiceController: RemoteLinkDelegate {
         guard state != .idle else { return }
         lastPacketAt = Date()
         bytes += n
+        packets += 1
         samples += pcm.count
         if state == .draining { samplesAfterStop += pcm.count }
         audio.enqueue(pcm)
@@ -145,7 +174,7 @@ final class VoiceController: RemoteLinkDelegate {
 
     private func finish() {
         cancelDrain()
-        kmLog.notice("voice finish: audio \(Double(self.samples) / 16000)s, after-stop \(Double(self.samplesAfterStop) / 16000)s")
+        kmLog.notice("voice finish: audio \(Double(self.samples) / 16000)s, after-stop \(Double(self.samplesAfterStop) / 16000)s, packets \(self.packets), bytes \(self.bytes)")
         releaseFn(config())
         if let stop = stoppedAt { stats.releaseDelay = Date().timeIntervalSince(stop) }
         state = .idle
@@ -191,6 +220,8 @@ final class VoiceController: RemoteLinkDelegate {
         stats.audioAfterStop = Double(samplesAfterStop) / 16_000
         stats.lostFrames = link.lostFrames
         stats.kbps = Double(bytes) * 8 / 1000 / max(0.001, now.timeIntervalSince(start))
+        stats.packetsPerSecond = Double(packets) / max(0.2, lastPacketAt.timeIntervalSince(start))
+        stats.bytesPerPacket = packets > 0 ? Double(bytes) / Double(packets) : 0
         let s = stats
         DispatchQueue.main.async { self.onStats(s) }
     }
