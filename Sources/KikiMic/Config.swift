@@ -8,6 +8,7 @@ struct Action: Codable, Hashable {
         case media       // 音量、播放暂停等
         case voice       // 语音：等同按语音键（打开遥控器麦克风并按住 Fn）
         case fnTap       // 点一下 Fn
+        case holdFn      // 按住期间按住 Fn（用 Mac 自己的麦克风，遥控器没有语音通道时的备用方案）
         case text        // 输入一段文字
         case openApp     // 打开某个 App
     }
@@ -40,6 +41,7 @@ struct Action: Codable, Hashable {
         case .media: return media?.rawValue ?? "媒体键"
         case .voice: return "语音输入"
         case .fnTap: return "点一下 Fn"
+        case .holdFn: return "按住 Fn（用 Mac 麦克风）"
         case .text: return "输入「\(text ?? "")」"
         case .openApp: return "打开 \(URL(fileURLWithPath: appPath ?? "").deletingPathExtension().lastPathComponent)"
         }
@@ -78,6 +80,7 @@ struct Action: Codable, Hashable {
         .media(.previous, "上一首"),
         Action(kind: .voice, title: "语音输入（Fn）"),
         Action(kind: .fnTap, title: "点一下 Fn"),
+        Action(kind: .holdFn, title: "按住 Fn（用 Mac 麦克风）"),
     ]
 }
 

@@ -111,6 +111,10 @@ final class AppModel: ObservableObject {
 
     func binding(for id: String) -> ButtonBinding {
         if let b = config.bindings[id] { return b }
+        // 遥控器的语音通道没连上时，语音键退回成「按住 Fn + Mac 麦克风」，至少能用
+        if HIDRemote.voiceKeyIDs.contains(id), !linkStatus.isReady {
+            return ButtonBinding(single: Action(kind: .holdFn, title: "按住 Fn（用 Mac 麦克风）"))
+        }
         return ButtonBinding(single: HIDRemote.defaultActions[id])
     }
 
@@ -142,7 +146,7 @@ final class AppModel: ObservableObject {
         case .voice:
             // 单击绑定成语音：点一下开始，再点一下结束
             voiceToggle()
-        case .fnTap:
+        case .fnTap, .holdFn:
             Keys.fnTap()
         case .text:
             if let t = a.text { Keys.type(t) }
@@ -160,6 +164,10 @@ final class AppModel: ObservableObject {
     }
 
     private func beginHold(_ a: Action, id: String) {
+        if a.kind == .holdFn {
+            Keys.fn(down: true)
+            return
+        }
         if a.kind == .voice {
             voice.manualVoice(down: true)
             return
@@ -175,6 +183,10 @@ final class AppModel: ObservableObject {
     }
 
     private func endHold(_ a: Action, id: String) {
+        if a.kind == .holdFn {
+            Keys.fn(down: false)
+            return
+        }
         if a.kind == .voice {
             voice.manualVoice(down: false)
             return
