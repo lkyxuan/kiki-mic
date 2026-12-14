@@ -33,9 +33,9 @@ final class Updater: ObservableObject {
 
     private let latestURL = URL(string: "https://api.github.com/repos/lkyxuan/kiki-mic/releases/latest")!
     private let assetName = "KikiMic-macOS.zip"
-    /// 新版必须满足：苹果签发的 Developer ID、团队 DX27S6R5JX、同一个 App
+    /// 新版必须满足：Developer ID 证书、团队 DX27S6R5JX、同一个 App、经过苹果公证
     private let requirementText =
-        #"identifier "com.lkyxuan.kiki.mic" and anchor apple generic and certificate leaf[subject.OU] = "DX27S6R5JX""#
+        #"identifier "com.lkyxuan.kiki.mic" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "DX27S6R5JX" and notarized"#
     private var timer: Timer?
 
     var currentVersion: String {
