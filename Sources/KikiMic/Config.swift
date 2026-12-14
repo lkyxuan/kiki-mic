@@ -136,7 +136,7 @@ enum VoiceSource: String, Codable, CaseIterable {
         switch self {
         case .remote: return "遥控器麦克风"
         case .mac: return "Mac 麦克风（零延迟）"
-        case .button: return "Mac 麦克风，语音键当按钮（默认点一下 Fn）"
+        case .button: return "Mac 麦克风，语音键当按钮（默认按住 Fn）"
         }
     }
 }

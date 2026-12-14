@@ -167,8 +167,8 @@ final class HIDRemote {
         "K:0x0C": .none,
         // 电源键默认吞掉，免得误触让 Mac 睡眠
         "C:0x30": .none,
-        // 语音键（语音通道报告）默认：按下点一下 Fn 开始，松开再点一下 Fn 结束（用 Mac 麦克风）
-        "V:voice": Action(kind: .fnPress, title: "按住说话：按下点一下 Fn，松开再点一下 Fn"),
+        // 语音键（语音通道报告）默认：按住期间一直按住 Fn，松开就松开 Fn（用 Mac 麦克风）
+        "V:voice": Action(kind: .holdFn, title: "按住 Fn（用 Mac 麦克风）"),
         "G:0x81": .none,
     ]
 }
