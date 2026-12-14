@@ -169,6 +169,8 @@ final class AppModel: ObservableObject {
             voiceToggle()
         case .fnTap, .holdFn:
             Keys.fnTap()
+        case .fnDouble, .dictation:
+            Keys.fnDouble()
         case .text:
             if let t = a.text { Keys.type(t) }
         case .openApp:
@@ -185,6 +187,11 @@ final class AppModel: ObservableObject {
     }
 
     private func beginHold(_ a: Action, id: String) {
+        if a.kind == .dictation {
+            kmLog.notice("dictation start (Fn Fn)")
+            Keys.fnDouble()
+            return
+        }
         if a.kind == .key, a.hold == true, let c = a.keyCode {
             Keys.key(CGKeyCode(c), down: true, modifiers: Keys.modifiers(from: a.modifiers ?? []))
             return
@@ -208,6 +215,11 @@ final class AppModel: ObservableObject {
     }
 
     private func endHold(_ a: Action, id: String) {
+        if a.kind == .dictation {
+            kmLog.notice("dictation stop (Fn Fn)")
+            Keys.fnDouble()
+            return
+        }
         if a.kind == .key, a.hold == true, let c = a.keyCode {
             Keys.key(CGKeyCode(c), down: false, modifiers: Keys.modifiers(from: a.modifiers ?? []))
             return

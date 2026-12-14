@@ -16,6 +16,13 @@ enum Keys {
         e.post(tap: .cghidEventTap)
     }
 
+    /// 连按两下 Fn：macOS「听写」的默认快捷键（系统设置 → 键盘 → 听写 → 快捷键：按两下 Fn）
+    static func fnDouble() {
+        fnTap()
+        usleep(80_000)
+        fnTap()
+    }
+
     static func fnTap() {
         fn(down: true)
         usleep(30_000)

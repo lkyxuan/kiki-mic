@@ -167,8 +167,8 @@ final class HIDRemote {
         "K:0x0C": .none,
         // 电源键默认吞掉，免得误触让 Mac 睡眠
         "C:0x30": .none,
-        // 语音键（语音通道报告）默认：按住期间按住空格，网页「按住说话」用
-        "V:voice": .holdKey(KeyCode.space, "按住空格（松手才松开）"),
+        // 语音键（语音通道报告）默认：按下 Fn Fn 开始 macOS 听写，松开再 Fn Fn 结束（用 Mac 麦克风）
+        "V:voice": Action(kind: .dictation, title: "按住说话：Fn Fn 开始，松开 Fn Fn 结束"),
         "G:0x81": .none,
     ]
 }
@@ -255,6 +255,6 @@ final class GestureRecognizer {
     }
 
     static func isHoldStyle(_ a: Action) -> Bool {
-        a.kind == .voice || a.kind == .holdFn || a.repeats == true || a.hold == true
+        a.kind == .voice || a.kind == .holdFn || a.kind == .dictation || a.repeats == true || a.hold == true
     }
 }

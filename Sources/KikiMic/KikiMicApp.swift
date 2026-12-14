@@ -104,7 +104,7 @@ struct MenuPanel: View {
             if model.config.voiceSource == .mac {
                 Text("按一下语音键开始，再按一下结束。").font(.caption).foregroundStyle(.secondary)
             } else if model.config.voiceSource == .button {
-                Text("在「设置 → 按键」里给「语音键」选一个动作，比如回车。").font(.caption).foregroundStyle(.secondary)
+                Text("按住语音键 = Fn Fn 开始听写，松开 = Fn Fn 结束。声音用 Mac 麦克风。可在「设置 → 按键」里改。").font(.caption).foregroundStyle(.secondary)
             }
 
             Divider()

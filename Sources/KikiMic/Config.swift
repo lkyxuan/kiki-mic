@@ -9,6 +9,8 @@ struct Action: Codable, Hashable {
         case voice       // 语音：等同按语音键（打开遥控器麦克风并按住 Fn）
         case fnTap       // 点一下 Fn
         case holdFn      // 按住期间按住 Fn（用 Mac 自己的麦克风，遥控器没有语音通道时的备用方案）
+        case fnDouble    // 连按两下 Fn（macOS 听写的默认快捷键）
+        case dictation   // 按住说话：按下时 Fn Fn 开始听写，松开时再 Fn Fn 结束
         case text        // 输入一段文字
         case openApp     // 打开某个 App
     }
@@ -48,6 +50,8 @@ struct Action: Codable, Hashable {
         case .voice: return "语音输入"
         case .fnTap: return "点一下 Fn"
         case .holdFn: return "按住 Fn（用 Mac 麦克风）"
+        case .fnDouble: return "Fn Fn（开始 / 结束听写）"
+        case .dictation: return "按住说话：Fn Fn 开始，松开 Fn Fn 结束"
         case .text: return "输入「\(text ?? "")」"
         case .openApp: return "打开 \(URL(fileURLWithPath: appPath ?? "").deletingPathExtension().lastPathComponent)"
         }
@@ -89,6 +93,8 @@ struct Action: Codable, Hashable {
         Action(kind: .voice, title: "语音输入（Fn）"),
         Action(kind: .fnTap, title: "点一下 Fn"),
         Action(kind: .holdFn, title: "按住 Fn（用 Mac 麦克风）"),
+        Action(kind: .fnDouble, title: "Fn Fn（开始 / 结束听写）"),
+        Action(kind: .dictation, title: "按住说话：Fn Fn 开始，松开 Fn Fn 结束"),
     ]
 }
 
@@ -127,14 +133,14 @@ enum VoiceSource: String, Codable, CaseIterable {
         switch self {
         case .remote: return "遥控器麦克风"
         case .mac: return "Mac 麦克风（零延迟）"
-        case .button: return "不用，语音键当普通按键"
+        case .button: return "Mac 麦克风，语音键当按钮（默认 Fn Fn）"
         }
     }
 }
 
 struct Config: Codable {
     var voiceMode: VoiceMode = .holdFn
-    var voiceSource: VoiceSource = .remote
+    var voiceSource: VoiceSource = .button
     /// 按下 Fn 后先垫多少毫秒静音再送声音，给输入法打开录音的时间，避免开头丢字
     var leadInMs: Int = 200
     /// 声音全部送完后再垫多少毫秒静音才松开 Fn，避免结尾丢字
