@@ -82,8 +82,6 @@ struct MenuPanel: View {
                 if let b = model.battery { Label("\(b)%", systemImage: "battery.75").font(.caption) }
             }
             StatusRow(ok: model.linkStatus.isReady, text: model.linkStatus.text)
-            StatusRow(ok: model.currentOutput != nil,
-                      text: model.currentOutput.map { "声音送到：\($0)" } ?? "没找到虚拟麦克风（BlackHole 2ch 等）")
             if model.linkStatus.isReady && model.hidDevices.isEmpty {
                 HStack {
                     StatusRow(ok: false, text: "系统还没把遥控器当键盘（没配对），普通按键用不了")
@@ -97,15 +95,7 @@ struct MenuPanel: View {
                 StatusRow(ok: false, text: "需要「输入监控」权限才能读遥控器按键")
             }
 
-            Picker("语音用", selection: $model.config.voiceSource) {
-                ForEach(VoiceSource.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.menu)
-            if model.config.voiceSource == .mac {
-                Text("按一下语音键开始，再按一下结束。").font(.caption).foregroundStyle(.secondary)
-            } else if model.config.voiceSource == .button {
-                Text("按住语音键 = 按住 Fn，松开 = 松开 Fn。声音用 Mac 麦克风。可在「设置 → 按键」里改。").font(.caption).foregroundStyle(.secondary)
-            }
+            Text("按住语音键说话，松开结束（用 Mac 麦克风）").font(.caption).foregroundStyle(.secondary)
 
             Divider()
             LiveStats(stats: model.stats.active ? model.stats : (model.lastSession ?? model.stats),

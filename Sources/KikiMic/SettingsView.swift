@@ -27,11 +27,8 @@ struct VoiceTab: View {
                 if let b = model.battery { LabeledContent("电量", value: "\(b)%") }
             }
 
-            Section("语音用哪个麦克风") {
-                Picker("麦克风", selection: $model.config.voiceSource) {
-                    ForEach(VoiceSource.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                Text("蓝牙传得慢时选 Mac 麦克风：语音键只负责按 Fn，按一下开始、再按一下结束。")
+            Section("语音键") {
+                Text("按住遥控器的语音键说话，松开结束。声音用 Mac 自己的麦克风，Kiki Mic 只负责替你按住 / 松开 Fn。")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
@@ -41,21 +38,6 @@ struct VoiceTab: View {
                 }
                 Text("输入法保持默认设置即可，Kiki Mic 只是替你按 Fn。")
                     .font(.caption).foregroundStyle(.secondary)
-            }
-
-            Section("声音送到哪里") {
-                Picker("虚拟麦克风", selection: $model.config.outputDevice) {
-                    Text("自动（\(model.currentOutput ?? "未找到")）").tag("")
-                    ForEach(model.outputDevices) { Text($0.name).tag($0.name) }
-                }
-                .onChange(of: model.config.outputDevice) { _, _ in model.restartAudio() }
-                Text("在豆包 / Typeless 的麦克风设置里选同一个设备，或者选「自动检测」。")
-                    .font(.caption).foregroundStyle(.secondary)
-                HStack {
-                    Text("音量增益")
-                    Slider(value: $model.config.gain, in: 0.5...6, step: 0.5)
-                    Text(String(format: "%.1f×", model.config.gain)).monospacedDigit().frame(width: 40)
-                }
             }
 
             Section("防止丢字") {
