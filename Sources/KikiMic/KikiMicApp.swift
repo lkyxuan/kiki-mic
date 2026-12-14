@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         // MenuBarExtra 的内容要点开才创建，所以在这里就把蓝牙、按键、声音都启动
         AppModel.shared.start()
+        Updater.shared.start()
     }
 }
 
@@ -72,6 +73,7 @@ struct MenuBarLabel: View {
 
 struct MenuPanel: View {
     @EnvironmentObject var model: AppModel
+    @ObservedObject private var updater = Updater.shared
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -102,12 +104,19 @@ struct MenuPanel: View {
                       live: model.stats.active)
 
             Divider()
+            if let t = updater.state.text {
+                Text(t).font(.caption).foregroundStyle(.secondary)
+            }
             HStack {
                 Button("设置…") {
                     openWindow(id: "settings")
                     NSApp.activate(ignoringOtherApps: true)
                 }
                 Spacer()
+                if updater.state != .disabled {
+                    Button("检查更新") { updater.check(userInitiated: true) }
+                }
+                Text("v\(updater.currentVersion)").font(.caption).foregroundStyle(.secondary)
                 Button("退出") { NSApp.terminate(nil) }
             }
         }
