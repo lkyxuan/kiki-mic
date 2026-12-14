@@ -167,7 +167,7 @@ final class AppModel: ObservableObject {
         case .voice:
             // 单击绑定成语音：点一下开始，再点一下结束
             voiceToggle()
-        case .fnTap, .holdFn:
+        case .fnTap, .holdFn, .fnPress:
             Keys.fnTap()
         case .fnDouble, .dictation:
             Keys.fnDouble()
@@ -187,6 +187,11 @@ final class AppModel: ObservableObject {
     }
 
     private func beginHold(_ a: Action, id: String) {
+        if a.kind == .fnPress {
+            kmLog.notice("voice start (Fn)")
+            Keys.fnTap()
+            return
+        }
         if a.kind == .dictation {
             kmLog.notice("dictation start (Fn Fn)")
             Keys.fnDouble()
@@ -215,6 +220,11 @@ final class AppModel: ObservableObject {
     }
 
     private func endHold(_ a: Action, id: String) {
+        if a.kind == .fnPress {
+            kmLog.notice("voice stop (Fn)")
+            Keys.fnTap()
+            return
+        }
         if a.kind == .dictation {
             kmLog.notice("dictation stop (Fn Fn)")
             Keys.fnDouble()
