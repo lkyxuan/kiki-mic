@@ -1,14 +1,23 @@
 #!/bin/bash
 # 在 Mac 上打包 Kiki Mic：./build.sh  → out/KikiMic.app
 #   ./build.sh install   打包后装到 /Applications 并打开
+#   ./build.sh release   打通用版（Apple 芯片 + Intel），用 Developer ID 签名、提交苹果公证，
+#                        生成 out/KikiMic-macOS.zip，别的 Mac 下载后能直接打开。
+#                        公证凭据用 NOTARY_PROFILE（默认 kiki-notary，xcrun notarytool store-credentials 存的）
 # 签名：有开发者证书就用；没有就自动生成一张本机自签名证书，重新打包后权限不会丢。
 # 也可以指定：KIKI_SIGN="Apple Development: xxx" ./build.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 APP="out/KikiMic.app"
 
-swift build -c release --arch "$(uname -m)"
-BIN="$(swift build -c release --arch "$(uname -m)" --show-bin-path)/KikiMic"
+MODE="${1:-}"
+if [ "$MODE" = "release" ]; then
+  ARCHS=(--arch arm64 --arch x86_64)
+else
+  ARCHS=(--arch "$(uname -m)")
+fi
+swift build -c release "${ARCHS[@]}"
+BIN="$(swift build -c release "${ARCHS[@]}" --show-bin-path)/KikiMic"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -43,6 +52,29 @@ CFG
   echo "已在登录钥匙串里生成签名证书：$LOCAL_ID"
 }
 
+if [ "$MODE" = "release" ]; then
+  SIGN="${KIKI_SIGN:-$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Developer ID Application/ {print $2; exit}')}"
+  if [ -z "$SIGN" ]; then
+    echo "没找到 Developer ID Application 证书，没法发布。先把开发者证书（.p12）导入「登录」钥匙串。" >&2
+    exit 1
+  fi
+  codesign --force --options runtime --timestamp --sign "$SIGN" "$APP"
+  codesign --verify --deep --strict "$APP"
+  echo "签名：$SIGN"
+  ZIP="out/KikiMic-macOS.zip"
+  rm -f "$ZIP"
+  ditto -c -k --keepParent "$APP" "$ZIP"
+  PROFILE="${NOTARY_PROFILE:-kiki-notary}"
+  echo "提交苹果公证（$PROFILE），一般几分钟…"
+  xcrun notarytool submit "$ZIP" --keychain-profile "$PROFILE" --wait
+  xcrun stapler staple "$APP"
+  rm -f "$ZIP"
+  ditto -c -k --keepParent "$APP" "$ZIP"
+  spctl -a -vvv -t exec "$APP"
+  echo "发布包：$ZIP"
+  exit 0
+fi
+
 SIGN="${KIKI_SIGN:-}"
 if [ -z "$SIGN" ]; then
   SIGN="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development|Developer ID Application/ {print $2; exit}')"
@@ -61,7 +93,7 @@ else
 fi
 echo "打好了：$APP"
 
-if [ "${1:-}" = "install" ]; then
+if [ "$MODE" = "install" ]; then
   pkill -x KikiMic 2>/dev/null || true
   rm -rf /Applications/KikiMic.app
   cp -R "$APP" /Applications/

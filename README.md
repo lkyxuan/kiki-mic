@@ -33,6 +33,7 @@ Kiki Mic 第一版先把这个过程量出来（菜单栏的「传输速度」�
 git clone https://github.com/lkyxuan/kiki-mic
 cd kiki-mic
 ./build.sh install     # 打包并装到 /Applications，然后打开
+./build.sh release     # 发布用：通用版 + Developer ID 签名 + 苹果公证 → out/KikiMic-macOS.zip（需要钥匙串里有 Developer ID 证书和 kiki-notary 公证凭据）
 ```
 
 还需要一个虚拟麦克风（回环设备）。已经装过 SayAll 或遥控搭子的话，直接用它们带的就行（MiRemoteV 2ch、Remote Buddy Mic）；没有的话装 BlackHole：
