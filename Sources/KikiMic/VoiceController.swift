@@ -77,6 +77,19 @@ final class VoiceController: RemoteLinkDelegate {
         let cfg = config()
         if cfg.voiceSource == .button { return } // 按下 / 松开由开始、停止送声音来报告
         guard cfg.voiceSource == .mac, state == .idle, !hidVoiceKeySeen else { return }
+        // 有的遥控器接着会自己发「开始 / 停止送声音」，那就按住 / 松开，不在这里切换
+        pendingToggle?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.toggleMacFn() }
+        pendingToggle = work
+        link.queue.asyncAfter(deadline: .now() + 0.3, execute: work)
+    }
+
+    private var pendingToggle: DispatchWorkItem?
+    private var macAudioHolding = false
+
+    private func toggleMacFn() {
+        let cfg = config()
+        guard !macAudioHolding else { return }
         macTimeout?.cancel()
         if fnHeld {
             kmLog.notice("mac mic: release Fn")
@@ -100,6 +113,20 @@ final class VoiceController: RemoteLinkDelegate {
             buttonDown = true
             kmLog.notice("voice button down")
             DispatchQueue.main.async { self.onVoiceButton(true) }
+            return
+        }
+        if cfg.voiceSource == .mac {
+            // 用 Mac 麦克风：遥控器的声音不要，只把「开始 / 停止」当成按住 / 松开
+            pendingToggle?.cancel()
+            pendingToggle = nil
+            // 遥控器的语音键也作为普通按键上报时，由按键那边按住 Fn
+            guard !hidVoiceKeySeen, !macAudioHolding else { return }
+            macTimeout?.cancel()
+            macAudioHolding = true
+            if !fnHeld {
+                kmLog.notice("mac mic: hold Fn (remote start)")
+                pressFn(cfg)
+            }
             return
         }
         switch state {
@@ -147,6 +174,12 @@ final class VoiceController: RemoteLinkDelegate {
             DispatchQueue.main.async { self.onVoiceButton(false) }
             return
         }
+        if macAudioHolding {
+            macAudioHolding = false
+            kmLog.notice("mac mic: release Fn (remote stop)")
+            releaseFn(config())
+            return
+        }
         guard state == .streaming else { return }
         state = .draining
         stoppedAt = Date()
@@ -155,6 +188,10 @@ final class VoiceController: RemoteLinkDelegate {
 
     func linkStatusChanged(_ status: RemoteLink.Status) {
         if !status.isReady, state != .idle { finish() }
+        if !status.isReady, macAudioHolding {
+            macAudioHolding = false
+            releaseFn(config())
+        }
         if !status.isReady, buttonDown {
             buttonDown = false
             DispatchQueue.main.async { self.onVoiceButton(false) }

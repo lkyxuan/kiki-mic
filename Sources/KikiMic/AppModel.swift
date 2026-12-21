@@ -60,7 +60,10 @@ final class AppModel: ObservableObject {
             }
             self.gestures.handle(id: id, down: down)
         }
-        hid.onDevicesChanged = { [weak self] names in self?.hidDevices = names }
+        hid.onDevicesChanged = { [weak self] names in
+            self?.hidDevices = names
+            self?.updateSwallower()
+        }
         voice.onVoiceButton = { [weak self] down in
             guard let self else { return }
             let id = HIDRemote.voiceButtonID
@@ -88,6 +91,7 @@ final class AppModel: ObservableObject {
                 let hadInput = self.inputMonitoringOK
                 self.refreshPermissions()
                 if !hadInput, self.inputMonitoringOK { self.restartHID() }
+                self.updateSwallower()
             }
         }
     }
@@ -102,7 +106,18 @@ final class AppModel: ObservableObject {
         hid.start(vendorIDs: HIDRemote.defaultVendorIDs + config.extraVendorIDs, seize: config.seizeButtons)
         buttonsSeized = hid.seized
         hidDevices = hid.deviceNames
+        updateSwallower()
         kmLog.notice("HID open result \(self.hid.lastOpenResult), seized \(self.hid.seized), devices \(self.hid.deviceNames, privacy: .public)")
+    }
+
+    /// 没独占遥控器时，把语音键顺带发出的 F5 吃掉，免得按住时一直「嘟嘟」响
+    func updateSwallower() {
+        let want = !buttonsSeized && !hidDevices.isEmpty
+        if want, accessibilityOK { KeySwallower.install() }
+        if KeySwallower.active != want {
+            KeySwallower.active = want
+            kmLog.notice("swallow F5: \(want)")
+        }
     }
 
     func refreshPermissions() {
