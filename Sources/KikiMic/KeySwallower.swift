@@ -3,7 +3,7 @@ import Foundation
 
 /// 小米遥控器的语音键还会发一个 F5 键。没能独占遥控器时，F5 会漏进当前窗口，
 /// 按住时连发，窗口不认就「嘟嘟嘟」响。这里用事件拦截把 F5 吃掉。
-/// 只在遥控器连着、而且没能独占时生效（这时键盘上的 F5 也会被吃掉）。
+/// 遥控器连着时生效（这时键盘上的 F5 也会被吃掉）。
 enum KeySwallower {
     /// kVK_F5
     static let swallowedKeyCodes: Set<Int64> = [96]
@@ -36,6 +36,9 @@ enum KeySwallower {
         }
         if KeySwallower.active,
            KeySwallower.swallowedKeyCodes.contains(event.getIntegerValueField(.keyboardEventKeycode)) {
+            if type == .keyDown, event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+                kmLog.notice("swallowed F5")
+            }
             return nil
         }
         return Unmanaged.passUnretained(event)

@@ -44,6 +44,7 @@ final class AppModel: ObservableObject {
         voice.onStatus = { [weak self] st in
             guard let self else { return }
             self.linkStatus = st
+            self.updateSwallower()
             self.battery = self.link.battery
         }
         gestures.bindingFor = { [weak self] id in self?.binding(for: id) ?? ButtonBinding() }
@@ -112,7 +113,9 @@ final class AppModel: ObservableObject {
 
     /// 没独占遥控器时，把语音键顺带发出的 F5 吃掉，免得按住时一直「嘟嘟」响
     func updateSwallower() {
-        let want = !buttonsSeized && !hidDevices.isEmpty
+        // 不看「独占成功」与否：独占报成功、F5 照样漏的情况也有；
+        // 也不只看按键通道：权限丢了读不到按键时，系统照样收到 F5。遥控器任一通道连着就拦。
+        let want = !hidDevices.isEmpty || linkStatus.isReady
         if want, accessibilityOK { KeySwallower.install() }
         if KeySwallower.active != want {
             KeySwallower.active = want
