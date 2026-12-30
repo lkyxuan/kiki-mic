@@ -86,6 +86,7 @@ final class VoiceController: RemoteLinkDelegate {
 
     private var pendingToggle: DispatchWorkItem?
     private var macAudioHolding = false
+    private var pendingRelease: DispatchWorkItem?
 
     private func toggleMacFn() {
         let cfg = config()
@@ -119,6 +120,8 @@ final class VoiceController: RemoteLinkDelegate {
             // 用 Mac 麦克风：遥控器的声音不要，只把「开始 / 停止」当成按住 / 松开
             pendingToggle?.cancel()
             pendingToggle = nil
+            // 刚「停止」又「开始」：当作一直按着
+            if let r = pendingRelease { r.cancel(); pendingRelease = nil; return }
             // 遥控器的语音键也作为普通按键上报时，由按键那边按住 Fn
             guard !hidVoiceKeySeen, !macAudioHolding else { return }
             macTimeout?.cancel()
@@ -175,9 +178,17 @@ final class VoiceController: RemoteLinkDelegate {
             return
         }
         if macAudioHolding {
-            macAudioHolding = false
-            kmLog.notice("mac mic: release Fn (remote stop)")
-            releaseFn(config())
+            // 遥控器按住时会一停一开，等一会儿再松开 Fn
+            pendingRelease?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.macAudioHolding else { return }
+                self.pendingRelease = nil
+                self.macAudioHolding = false
+                kmLog.notice("mac mic: release Fn (remote stop)")
+                self.releaseFn(self.config())
+            }
+            pendingRelease = work
+            link.queue.asyncAfter(deadline: .now() + 0.45, execute: work)
             return
         }
         guard state == .streaming else { return }

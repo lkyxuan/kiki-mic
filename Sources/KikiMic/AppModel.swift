@@ -54,7 +54,25 @@ final class AppModel: ObservableObject {
         hid.onButton = { [weak self] id, down in
             guard let self else { return }
             kmLog.notice("button \(id, privacy: .public) \(down ? "down" : "up", privacy: .public)")
-            if HIDRemote.voiceKeyIDs.contains(id) { self.voice.hidVoiceKeySeen = true }
+            if HIDRemote.voiceKeyIDs.contains(id) {
+                self.voice.hidVoiceKeySeen = true
+                // 按住语音键时，小米遥控器有时会每 0.2~0.3 秒松开再按下一次。
+                // 松开后等一会儿，期间又按下就当没松开过，免得 Fn 被切成一下一下的。
+                if down, let pending = self.pendingVoiceUp.removeValue(forKey: id) {
+                    pending.cancel()
+                    return
+                }
+                if !down {
+                    let work = DispatchWorkItem { [weak self] in
+                        guard let self else { return }
+                        self.pendingVoiceUp.removeValue(forKey: id)
+                        self.gestures.handle(id: id, down: false)
+                    }
+                    self.pendingVoiceUp[id] = work
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Self.voiceUpGrace, execute: work)
+                    return
+                }
+            }
             if down {
                 self.lastButton = id
                 if !self.seenButtons.contains(id) { self.seenButtons.append(id) }
@@ -112,6 +130,10 @@ final class AppModel: ObservableObject {
     }
 
     /// 没独占遥控器时，把语音键顺带发出的 F5 吃掉，免得按住时一直「嘟嘟」响
+    /// 语音键松开后等多久才算真的松开
+    static let voiceUpGrace: TimeInterval = 0.45
+    private var pendingVoiceUp: [String: DispatchWorkItem] = [:]
+
     func updateSwallower() {
         // 不看「独占成功」与否：独占报成功、F5 照样漏的情况也有；
         // 也不只看按键通道：权限丢了读不到按键时，系统照样收到 F5。遥控器任一通道连着就拦。
@@ -220,6 +242,7 @@ final class AppModel: ObservableObject {
             return
         }
         if a.kind == .holdFn {
+            kmLog.notice("Fn down (\(id, privacy: .public))")
             Keys.fn(down: true)
             return
         }
@@ -253,6 +276,7 @@ final class AppModel: ObservableObject {
             return
         }
         if a.kind == .holdFn {
+            kmLog.notice("Fn up (\(id, privacy: .public))")
             Keys.fn(down: false)
             return
         }
