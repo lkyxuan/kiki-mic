@@ -133,8 +133,13 @@ final class AppModel: ObservableObject {
     /// 语音键松开后等多久才算真的松开
     static let voiceUpGrace: TimeInterval = 0.45
     private var pendingVoiceUp: [String: DispatchWorkItem] = [:]
+    private var remapApplied = false
 
     func updateSwallower() {
+        // 遥控器的按键通道（重新）连上时，在驱动层把 F5 改掉
+        let hidNow = !hidDevices.isEmpty
+        if hidNow, !remapApplied { RemoteKeyRemap.apply() }
+        remapApplied = hidNow
         // 不看「独占成功」与否：独占报成功、F5 照样漏的情况也有；
         // 也不只看按键通道：权限丢了读不到按键时，系统照样收到 F5。遥控器任一通道连着就拦。
         let want = !hidDevices.isEmpty || linkStatus.isReady

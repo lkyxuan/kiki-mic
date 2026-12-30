@@ -46,3 +46,31 @@ enum KeySwallower {
         return Unmanaged.passUnretained(event)
     }
 }
+
+/// 在 macOS 键盘驱动层把小米遥控器的 F5 改成「什么键都不是」，只作用于这个遥控器。
+/// 豆包等输入法读按键的位置比事件拦截还早，只有在驱动层改掉才看不到 F5。
+/// 遥控器每次重新连接后设置会丢，所以每次连上都再设一次。语音键 Kiki Mic 从按键原始值和语音通道收，不受影响。
+enum RemoteKeyRemap {
+    static let vendorID = 0x2717   // 小米
+    static let productID = 0x32B8  // 小米蓝牙语音遥控器
+    static let f5: UInt64 = 0x7_0000_003E
+    static let none: UInt64 = 0x7_0000_0000
+
+    static func apply() {
+        let matching = #"{"VendorID":\#(vendorID),"ProductID":\#(productID)}"#
+        let mapping = #"{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":\#(f5),"HIDKeyboardModifierMappingDst":\#(none)}]}"#
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/hidutil")
+        p.arguments = ["property", "--matching", matching, "--set", mapping]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        do {
+            try p.run()
+            p.waitUntilExit()
+            kmLog.notice("hidutil remap F5 -> none: exit \(p.terminationStatus)")
+        } catch {
+            kmLog.error("hidutil failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+}
+
