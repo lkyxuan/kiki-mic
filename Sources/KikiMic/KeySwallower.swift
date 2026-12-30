@@ -4,6 +4,8 @@ import Foundation
 /// 小米遥控器的语音键还会发一个 F5 键。没能独占遥控器时，F5 会漏进当前窗口，
 /// 按住时连发，窗口不认就「嘟嘟嘟」响。这里用事件拦截把 F5 吃掉。
 /// 遥控器连着时生效（这时键盘上的 F5 也会被吃掉）。
+/// 拦截点放在最前面的 HID 层：豆包等输入法自己也在监听按键，按住 Fn 时看到别的键（F5）
+/// 就当成「Fn+F5」组合键、不弹语音，所以 F5 必须在它们看到之前就吃掉。
 enum KeySwallower {
     /// kVK_F5
     static let swallowedKeyCodes: Set<Int64> = [96]
@@ -15,7 +17,7 @@ enum KeySwallower {
     static func install() -> Bool {
         if tap != nil { return true }
         let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
-        guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
+        guard let t = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap,
                                         options: .defaultTap, eventsOfInterest: CGEventMask(mask),
                                         callback: callback, userInfo: nil) else {
             kmLog.notice("key swallower: tap create failed (no accessibility?)")
