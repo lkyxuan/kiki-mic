@@ -31,7 +31,9 @@ final class Updater: ObservableObject {
 
     @Published private(set) var state: State = .idle
 
-    private let latestURL = URL(string: "https://api.github.com/repos/lkyxuan/kiki-mic/releases/latest")!
+    /// 不走 api.github.com（没登录每小时只给 60 次，共用出口 IP 时很容易被限流，返回的是错误而不是版本信息）。
+    /// 改用网页地址：github.com/…/releases/latest 会跳到 …/releases/tag/vX.Y.Z，从跳转后的地址读版本号。
+    private let latestPage = URL(string: "https://github.com/lkyxuan/kiki-mic/releases/latest")!
     private let assetName = "KikiMic-macOS.zip"
     /// 新版必须满足：Developer ID 证书、团队 DX27S6R5JX、同一个 App、经过苹果公证
     private let requirementText =
@@ -78,33 +80,27 @@ final class Updater: ObservableObject {
         }
     }
 
-    private struct Release: Decodable {
-        struct Asset: Decodable {
-            let name: String
-            let browser_download_url: URL
-        }
-        let tag_name: String
-        let assets: [Asset]
-    }
-
     private func run() async throws {
-        var req = URLRequest(url: latestURL)
-        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        var req = URLRequest(url: latestPage)
+        req.httpMethod = "HEAD"
         req.setValue("KikiMic-Updater", forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await URLSession.shared.data(for: req)
-        let rel = try JSONDecoder().decode(Release.self, from: data)
-        let latest = rel.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
+        let (_, resp) = try await URLSession.shared.data(for: req)
+        guard let final = resp.url, final.path.contains("/releases/tag/") else {
+            throw err("没读到最新版本（\((resp as? HTTPURLResponse)?.statusCode ?? 0)）")
+        }
+        let tag = final.lastPathComponent
+        let latest = tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
         kmLog.notice("updater: current \(self.currentVersion, privacy: .public), latest \(latest, privacy: .public)")
         guard Self.isNewer(latest, than: currentVersion) else {
             state = .upToDate
             return
         }
-        guard let asset = rel.assets.first(where: { $0.name == assetName }) else {
-            throw err("新版 \(latest) 里没有安装包")
+        guard let downloadURL = URL(string: "https://github.com/lkyxuan/kiki-mic/releases/download/\(tag)/\(assetName)") else {
+            throw err("下载地址不对")
         }
 
         state = .downloading(latest)
-        let (zipTmp, _) = try await URLSession.shared.download(from: asset.browser_download_url)
+        let (zipTmp, _) = try await URLSession.shared.download(from: downloadURL)
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("KikiMicUpdate-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         let zip = work.appendingPathComponent(assetName)
